@@ -99,18 +99,24 @@ class ClinVarRecordMeasure:
     @cached_property
     def _hgvs_to_types(self):
         """
-        Returns a dict of HgvsVariant to type attributes from the XML, for all HGVS identifiers in the measure.
+        Returns a dict of HgvsVariant to type tags for all HGVS identifiers in the measure.
+        GRCh37 entries are treated as previous even when their XML Type omits that tag.
         For example, if there's an element
             <Attribute Type="HGVS, genomic, RefSeqGene">NG_008029.2:g.9185del</Attribute>
         we will include
             'NG_008029.2:g.9185del': ['hgvs', 'genomic', 'refseqgene']
         in the returned dict.
         """
-        return {
-            HgvsVariant(elem.text): {t.lower().strip() for t in elem.attrib['Type'].split(',')}
-            for elem in find_elements(self.measure_xml, './AttributeSet/Attribute')
-            if elem.attrib['Type'].startswith('HGVS') and elem.text is not None
-        }
+        hgvs_to_types = {}
+        for elem in find_elements(self.measure_xml, './AttributeSet/Attribute'):
+            hgvs_type = elem.attrib['Type']
+            if hgvs_type.startswith('HGVS') and elem.text is not None:
+                types = {t.lower().strip() for t in hgvs_type.split(',')}
+                # Add "previous" tag for GRCh37 entries
+                if elem.get('integerValue') == '37':
+                    types.add('previous')
+                hgvs_to_types[HgvsVariant(elem.text)] = types
+        return hgvs_to_types
 
     @cached_property
     def all_hgvs(self):
