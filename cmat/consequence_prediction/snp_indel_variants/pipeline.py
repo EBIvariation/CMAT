@@ -26,6 +26,17 @@ logger.setLevel(logging.INFO)
 
 # The "distance to the nearest gene" parameters, used to query VEP.
 VEP_SHORT_QUERY_DISTANCE = 5000
+# Acceptable transcript biotypes for VEP
+ACCEPTABLE_BIOTYPES = {
+    'protein_coding',
+    'miRNA',
+    'Mt_tRNA',
+    'Mt_rRNA',
+    'snRNA',
+    'snoRNA',
+    'ribozyme',
+    'IG_C_gene',
+}
 
 
 def colon_based_id_to_vep_id(colon_id):
@@ -110,14 +121,14 @@ def get_variants_without_consequences(results_by_variant):
     })
 
 
-def process_variants(variants, include_transcripts):
+def process_variants(variants, include_transcripts, acceptable_biotypes={'protein_coding', 'miRNA'}):
     """Given a list of variant IDs, return a list of consequence types (each including Ensembl gene name & ID and a
     functional consequence code) for a given variant.
     """
     # Query VEP with default parameters, looking for variants affecting protein coding and miRNA transcripts
     # up to a standard distance (5000 nucleotides either way, which is default for VEP) from the variant.
     vep_results = query_vep(variants=variants)
-    results_by_variant = extract_consequences(vep_results=vep_results, acceptable_biotypes={'protein_coding', 'miRNA'},
+    results_by_variant = extract_consequences(vep_results=vep_results, acceptable_biotypes=acceptable_biotypes,
                                               include_transcripts=include_transcripts)
 
     # See if there are variants with no consequences up to the default distance
@@ -141,7 +152,7 @@ def main():
     variants_to_query = [colon_based_id_to_vep_id(v) for v in sys.stdin.read().splitlines()]
 
     # Query VEP with all variants at once (for the purpose of efficiency), print out the consequences to STDOUT.
-    consequences = process_variants(variants_to_query, args.include_transcripts)
+    consequences = process_variants(variants_to_query, args.include_transcripts, ACCEPTABLE_BIOTYPES)
     if args.include_transcripts:
         for variant_id, gene_id, gene_symbol, consequence_term, transcript_id in consequences:
             print('\t'.join([vep_id_to_colon_id(variant_id), gene_id, gene_symbol, consequence_term, transcript_id]))
